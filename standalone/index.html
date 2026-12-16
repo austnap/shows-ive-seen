@@ -1,12 +1,17 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shows I've Seen</title>
+<title>Shows I've Seen · A theater diary</title>
+<meta name="description" content="A theater diary: every show I've seen, rated and reviewed.">
+<meta name="theme-color" content="#14181c">
 <script src="./vendor/firebase/firebase-app-compat.js"></script>
 <script src="./vendor/firebase/firebase-auth-compat.js"></script>
 <script src="./vendor/firebase/firebase-firestore-compat.js"></script>
 <script src="./firebase-config.js"></script>
 <script src="./firebase-runtime.js"></script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2314181c'/><path d='M8 14h26v12c0 10-6 17-13 17S8 36 8 26z' fill='%2300e054'/><path d='M15 24h4M23 24h4M15 33c3 3 9 3 12 0' stroke='%2314181c' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M30 22h26v12c0 10-6 17-13 17s-13-7-13-17z' fill='%23ff8000'/><path d='M37 31h4M45 31h4M37 43c3-3 9-3 12 0' stroke='%2314181c' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
+<link rel="icon" href="./icons/logo.svg" type="image/svg+xml">
+<link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -23,6 +28,8 @@ button,input,select{font:inherit;color:inherit}
 .wrap{max-width:1100px;margin:0 auto;padding-inline:max(4vw,16px)}
 header{background:linear-gradient(180deg,#1d252e,var(--bg))}
 .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 28px;padding-block:30px 22px}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:clamp(44px,8vw,56px);height:auto;flex:none;border-radius:12px}
 h1{font:400 clamp(32px,6vw,48px)/1.05 "DM Serif Display",Georgia,serif;color:var(--hi);margin:0}
 .sub{margin:6px 0 0;color:var(--soft);font-size:14px}
 .stats{display:flex;flex-wrap:wrap;row-gap:10px}
@@ -269,7 +276,7 @@ h1{font:400 clamp(32px,6vw,48px)/1.05 "DM Serif Display",Georgia,serif;color:var
 .meta{font-size:15px}
 }
 </style></head><body>
-<header><div class="wrap top"><div><h1>Shows I've Seen</h1><p class="sub">My theater diary</p></div>
+<header><div class="wrap top"><div class="brand"><img class="logo" src="./icons/logo.svg" width="56" height="56" alt=""><div><h1>Shows I've Seen</h1><p class="sub">My theater diary</p></div></div>
 <div class="stats" id="hStats"><div class="stat"><b id="sShows">–</b><span title="Each show and cast pairing counts once">Productions</span></div><div class="stat"><b id="sViews">–</b><span>Total viewings</span></div><div class="stat"><b id="sRated">–</b><span>Rated</span></div><div class="stat"><b id="sFav">–</b><span>Favorites</span></div></div></div>
 <nav class="wrap tabs" aria-label="Views"><a href="#diary" id="tDiary">Diary</a><a href="#upcoming" id="tUp">Upcoming</a><a href="#stats" id="tStats">Stats</a><a href="#rate" id="tRate">Rate all</a></nav></header>
 <section class="wrap" id="rateView" hidden></section>

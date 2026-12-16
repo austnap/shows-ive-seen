@@ -26,7 +26,7 @@ jobs:
       - name: Build site folder
         run: |
           mkdir -p _site
-          cp -r standalone/index.html standalone/firebase-config.js standalone/firebase-runtime.js standalone/vendor standalone/covers _site/
+          cp -r standalone/index.html standalone/firebase-config.js standalone/firebase-runtime.js standalone/vendor standalone/covers standalone/icons standalone/manifest.webmanifest _site/
           echo "shows.austin-napierski.com" > _site/CNAME
       - uses: actions/upload-pages-artifact@v5
         with:
