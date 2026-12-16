@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Shows I've Seen: anyone can read the diary, only the owner can change it.
+// OWNER_UID must match ownerUid in standalone/firebase-config.js.
+// Publish changes in the Firebase console (Firestore > Rules) or with
+// `firebase deploy --only firestore:rules`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null && request.auth.uid == 'OWNER_UID';
+    }
+
+    // Diary entries and cover photos are public.
+    match /shows/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /covers/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // The Want to see list has planned dates, so it stays private.
+    match /upcoming/{id} {
+      allow read, write: if isOwner();
+    }
+  }
+}

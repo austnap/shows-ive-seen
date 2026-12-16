@@ -1,7 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shows I've Seen</title>
-<script src="./local-runtime.js"></script>
+<script src="./vendor/firebase/firebase-app-compat.js"></script>
+<script src="./vendor/firebase/firebase-auth-compat.js"></script>
+<script src="./vendor/firebase/firebase-firestore-compat.js"></script>
+<script src="./firebase-config.js"></script>
+<script src="./firebase-runtime.js"></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2314181c'/><path d='M8 14h26v12c0 10-6 17-13 17S8 36 8 26z' fill='%2300e054'/><path d='M15 24h4M23 24h4M15 33c3 3 9 3 12 0' stroke='%2314181c' stroke-width='3' fill='none' stroke-linecap='round'/><path d='M30 22h26v12c0 10-6 17-13 17s-13-7-13-17z' fill='%23ff8000'/><path d='M37 31h4M45 31h4M37 43c3-3 9-3 12 0' stroke='%2314181c' stroke-width='3' fill='none' stroke-linecap='round'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -242,6 +246,9 @@ h1{font:400 clamp(32px,6vw,48px)/1.05 "DM Serif Display",Georgia,serif;color:var
 @keyframes skm{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}
 .empty .btn{margin-left:8px;vertical-align:middle}
+/* read-only view for visitors (the public site adds class ro to <html>) */
+.ro #logBtn,.ro #covBtn,.ro #tRate,.ro #tUp{display:none!important}
+.rorev{white-space:pre-wrap;line-height:1.5;margin:0}
 .mexp{margin:12px 0 0;font-size:14px;color:var(--soft);max-width:62ch}
 /* mid widths (tablets, narrow windows, side panels): fewer, larger cards and a stacked form */
 @media(min-width:601px) and (max-width:900px){
@@ -296,6 +303,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const heart='<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.4-4.5-9.4-9.2C1.1 8.2 3.5 4.5 7.1 4.5c2 0 3.5 1 4.9 2.9 1.4-1.9 2.9-2.9 4.9-2.9 3.6 0 6 3.7 4.5 7.3C19.4 16.5 12 21 12 21z"/></svg>';
 let shows=[],col=null,openId=null,armDel=false,canWrite=true;
+const ro=()=>document.documentElement.classList.contains('ro');
 const hash=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
 const poster=t=>{const h=hash(t.toLowerCase()),a=h%360,b=(a+30+(h>>3)%90)%360;return `background:linear-gradient(160deg,hsl(${a} 50% 40%),hsl(${b} 58% 15%))`};
 const M={
@@ -519,7 +527,8 @@ function renderStats(){
     (few.length?`<details class="few"><summary>${few.length} place${few.length===1?'':'s'} with fewer than 3 rated shows</summary><div class="bars" style="margin-top:10px">${bars(few,'g',5)}</div></details>`:'');
 }
 function route(){
-  const v={'#stats':'stats','#rate':'rate','#upcoming':'up'}[location.hash]||'diary';
+  let v={'#stats':'stats','#rate':'rate','#upcoming':'up'}[location.hash]||'diary';
+  if(ro()&&(v==='rate'||v==='up'))v='diary';
   $('upView').hidden=v!=='up';
   $('statsView').hidden=v!=='stats';$('rateView').hidden=v!=='rate';$('diaryView').hidden=v!=='diary';$('diaryBar').hidden=v!=='diary';$('hStats').hidden=v!=='diary';
   for(const [id,k] of [['tDiary','diary'],['tUp','up'],['tStats','stats'],['tRate','rate']]){const t=$(id);if(k===v)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}
@@ -574,6 +583,7 @@ async function save(s){
 
 function renderSheet(){
   const s=shows.find(x=>x.id===openId);if(!s){closeSheet();return}
+  if(ro())return renderReadSheet(s);
   const r=s.rating;
   $('sheet').innerHTML=`<div class="sh">${coverHTML(s,true)}</div><div><h2>${esc(s.title)}</h2><p class="sub">${esc(s.venue)}</p></div><button class="close" data-a="close" aria-label="Close">×</button></div>
   <div class="lbl">Your rating <span class="hint">· tap your pick again to clear it</span></div>
@@ -593,6 +603,15 @@ function renderSheet(){
   <div class="note" id="note"></div>
   <div class="foot"><button class="btn danger" data-a="del">${armDel?'Tap again to delete':'Delete show'}</button><button class="btn" data-a="close">Done</button></div>`;
 }
+function renderReadSheet(s){
+  const r=s.rating,when=fmtWhen(s);
+  $('sheet').innerHTML=`<div class="sh">${coverHTML(s,true)}</div><div><h2>${esc(s.title)}</h2><p class="sub">${esc(s.venue)}</p></div><button class="close" data-a="close" aria-label="Close">×</button></div>
+  <div class="lbl">Rating</div><p style="margin:0">${r?`<b style="color:var(--hi)">${esc(word(r))}</b> <span class="st">${starTxt(r)}</span>`:'Not rated yet'}${s.fav?` · <span style="color:var(--hi)">${heart} Favorite</span>`:''}</p>
+  <div class="lbl">Times seen</div><p style="margin:0">${s.count}</p>
+  ${when?`<div class="lbl">When</div><p style="margin:0">${esc(when)}</p>`:''}
+  ${s.review?`<div class="lbl">Review</div><p class="rorev">${esc(s.review)}</p>`:''}
+  <div class="foot"><span></span><button class="btn" data-a="close">Done</button></div>`;
+}
 function renderLog(){
   $('sheet').innerHTML=`<div class="sh"><h2>Log a show</h2><button class="close" data-a="close" aria-label="Close">×</button></div>
   <form class="form" id="logForm" style="margin-top:14px"><label class="lbl" for="lTitle" style="margin-top:0">Show</label><input class="field" id="lTitle" required autocomplete="off" placeholder="Into the Woods">
@@ -601,10 +620,10 @@ function renderLog(){
   setTimeout(()=>$('lTitle')?.focus(),30);
 }
 function openSheet(id){openId=id;armDel=false;id?renderSheet():renderLog();$('scrim').classList.add('on')}
-function closeSheet(){const ta=$('eReview'),s=shows.find(x=>x.id===openId);if(ta&&s&&ta.value.trim()!==(s.review||'')){s.review=ta.value.trim();save(s)}openId=null;armDel=false;$('scrim').classList.remove('on')}
+function closeSheet(){const ta=!ro()&&$('eReview'),s=shows.find(x=>x.id===openId);if(ta&&s&&ta.value.trim()!==(s.review||'')){s.review=ta.value.trim();save(s)}openId=null;armDel=false;$('scrim').classList.remove('on')}
 
 $('grid').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;if(coverMode&&assets){pickFor=b.dataset.id;$('pick').click()}else openSheet(b.dataset.id)});
-$('logBtn').addEventListener('click',()=>openSheet(null));
+$('logBtn').addEventListener('click',()=>{if(!ro())openSheet(null)});
 $('q').addEventListener('input',render);
 let ui={sort:'diary',f:'all',th:'',view:'grid'};
 try{Object.assign(ui,JSON.parse(localStorage.getItem('showsUI')||'{}'))}catch(e){}
@@ -627,7 +646,7 @@ $('sheet').addEventListener('click',e=>{
   if(op&&s){const v=+op.dataset.rate,b=Math.floor(s.rating),half=s.rating%1&&PLUS.includes(v);s.rating=v===b?0:v+(half?.5:0);save(s);return}
   const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;
   if(a==='close')return closeSheet();
-  if(!s)return;
+  if(!s||ro())return;
   if(a==='fav'){s.fav=!s.fav;save(s)}
   if(a==='plus5'){const b=Math.floor(s.rating);if(PLUS.includes(b)){s.rating=s.rating%1?b:b+.5;save(s)}}
   if(a==='plus'){s.count++;save(s)}
@@ -709,10 +728,10 @@ $('empty').addEventListener('click',e=>{if(e.target.id==='retryLoad'&&col)subscr
 (async()=>{
   const db=await claude.use('db').catch(()=>null);
   if(!db){loadState='signedout';upState='signedout';render();if(location.hash==='#upcoming')renderUp();return}
-  dbRef=db;
+  dbRef=db;route();
   col=db.collection('shows');
   upCol=db.collection('upcoming');
-  upCol.onSnapshot(snap=>{upState='ready';ups=snap.docs.map(d=>{const x=d.data()||{};const old=ups.find(o=>o.id===d.id);return{id:d.id,title:String(x.title||'Untitled'),venue:String(x.venue||''),date:typeof x.date==='string'?x.date:'',cover:typeof x.cover==='string'&&/^[\w-]+$/.test(x.cover)?x.cover:'',busy:old?.busy}});if(location.hash==='#upcoming')renderUp()},()=>{upState='error';if(location.hash==='#upcoming')renderUp()});
+  if(!ro())upCol.onSnapshot(snap=>{upState='ready';ups=snap.docs.map(d=>{const x=d.data()||{};const old=ups.find(o=>o.id===d.id);return{id:d.id,title:String(x.title||'Untitled'),venue:String(x.venue||''),date:typeof x.date==='string'?x.date:'',cover:typeof x.cover==='string'&&/^[\w-]+$/.test(x.cover)?x.cover:'',busy:old?.busy}});if(location.hash==='#upcoming')renderUp()},()=>{upState='error';if(location.hash==='#upcoming')renderUp()});
   subscribeShows();
 })();
 }

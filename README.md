@@ -7,44 +7,59 @@ This repo holds two versions of the same page:
 | Folder | What it is | Where its data lives |
 |---|---|---|
 | `artifact/` | The exact source of the private claude.ai artifact | The artifact's own database and upload store on claude.ai |
-| `standalone/` | The same page plus a small local runtime, so it runs in any browser | This browser only (localStorage and IndexedDB). Starts empty |
+| `standalone/` | The public site at <https://shows.austin-napierski.com>, deployed by GitHub Pages | Firebase project `shows-ive-seen` (Cloud Firestore), plus the cover photos in `standalone/covers/` |
 
-No diary entries, cover images, IDs, credentials, tokens or secrets are in this repo. All saved data lives in claude.ai (artifact) or in your browser (standalone), never in these files.
+On the public site anyone can read the diary. Only Austin, signed in with Google through the "Owner sign-in" link at the bottom of the page, can add or change shows. Visitors get a read-only view: no Log a show, Rate all or Upcoming tabs, and show details without edit controls. The Want to see list stays private to the owner.
 
-`artifact/index.html` is byte-for-byte the live page as of 2026-12-16 (SHA-256 `f59ad6ecc0c2ff885197e5242d07d51dbdf59427ef09bef973e87d29ac1e6e07`). It contains the subtitle "Austin's theater diary" and a built-in lookup that maps common show titles to drawn cover icons. It contains no saved entries. The standalone copy uses the subtitle "My theater diary" instead.
+No credentials, tokens or secrets are in this repo. `standalone/firebase-config.js` holds the Firebase web config, which only names the project; what anyone may read or write is set by `firestore.rules`, which Firebase enforces on its servers.
+
+`artifact/index.html` is byte-for-byte the live claude.ai page as of 2026-12-16 (SHA-256 `f59ad6ecc0c2ff885197e5242d07d51dbdf59427ef09bef973e87d29ac1e6e07`). It contains the subtitle "Austin's theater diary".
 
 ## Files
 
 ```
-artifact/index.html          the claude.ai artifact page (HTML, CSS and JS in one file)
-standalone/index.html        the same page, loading local-runtime.js, generic subtitle
-standalone/local-runtime.js  stands in for claude.ai's db and assets services using browser storage
-tests/smoke_standalone.py    end-to-end test of the standalone build with synthetic data
+artifact/index.html             the claude.ai artifact page (HTML, CSS and JS in one file)
+standalone/index.html           the same page for the public site (Firebase scripts, read-only view, subtitle)
+standalone/firebase-config.js   Firebase web config and the owner's account id (ownerUid)
+standalone/firebase-runtime.js  stands in for claude.ai's db and assets services using Firebase
+standalone/vendor/firebase/     Firebase JS SDK 13.5.1 compat builds, unchanged (Apache-2.0)
+standalone/covers/              program photos copied from the claude.ai artifact, named <upload id>.jpg
+firestore.rules                 who can read and write what (anyone reads shows, only the owner writes)
+firebase.json, .firebaserc      Firebase CLI settings, for the rules and the local emulators
+tests/run_smoke.sh              runs the smoke test against local Firebase emulators
+tests/smoke_site.py             end-to-end test of the public site with synthetic data
 ```
 
 ## Running it
 
-### Standalone (any browser, no account)
+### Public site
+
+Every push to `main` publishes `standalone/` to GitHub Pages (`.github/workflows/pages.yml`). To try it locally against the real database (read-only unless you sign in as the owner):
 
 1. Serve the folder: `python3 -m http.server 8777 --directory standalone`
-2. Open <http://localhost:8777/>
-
-Opening `standalone/index.html` directly as a file also worked in Chrome during testing. Other browsers may restrict storage for `file://` pages, so a local server is the safer choice.
-
-It starts empty. Everything you add stays in that browser profile, on that device, for that address. A different browser, profile or port starts empty. Clearing site data deletes it, and there is no sync or backup, so treat it as a local sandbox, not a second copy of the claude.ai diary.
+2. Open <http://localhost:8777/> (`localhost` is an authorized sign-in domain in Firebase)
 
 ### Artifact (claude.ai)
 
-`artifact/index.html` only runs inside claude.ai's artifact runtime, which provides `window.claude.use()`. Opened anywhere else it stops at startup because `claude` is not defined. Use the standalone build to run it locally.
+`artifact/index.html` only runs inside claude.ai's artifact runtime, which provides `window.claude.use()`. Opened anywhere else it stops at startup because `claude` is not defined.
 
 To change the live tracker, edit `artifact/index.html` and ask Claude to publish it to the existing artifact. Keep the capability declaration below as it is, or saved data can stop loading.
+
+## Firebase setup
+
+Project `shows-ive-seen` on the free Spark plan, created 2026-12-16:
+
+- Authentication: Google sign-in on. Authorized domains include `shows.austin-napierski.com` and `localhost`.
+- Cloud Firestore: default database in `nam5` (United States), standard edition.
+- Rules: `firestore.rules`. After a change, paste the file into Firebase console > Firestore > Rules and publish, or run `npx firebase-tools deploy --only firestore:rules`.
+- The owner: `ownerUid` in `standalone/firebase-config.js` and `OWNER_UID` in `firestore.rules` must both be the owner's Firebase user id (Firebase console > Authentication > Users > User UID). The page uses the first to show edit controls; the rules use the second to allow writes.
 
 ## Editing
 
 - Everything is in `index.html`: styles in `<style>`, markup in `<body>`, and all logic in the last `<script>` block (one block, wrapped in `{ }`).
 - No framework, bundler or package install. Edit and reload.
 - Values from storage are escaped with `esc()` before they go into HTML. Keep that for anything new you render.
-- If you change the page, copy the change into both `artifact/index.html` and `standalone/index.html`. The only intended differences between them are the `<script src="./local-runtime.js">` line and the subtitle.
+- If you change the page, copy the change into both `artifact/index.html` and `standalone/index.html`. The intended differences are the Firebase `<script>` lines, the subtitle, and the read-only view (the `.ro` styles, `ro()`, `renderReadSheet()` and the `ro()` checks in the sheet, routing and Upcoming setup).
 - Narrow layouts: posters show 2 columns at 430px and below, 3 columns up to 600px, larger cards from 601 to 900px, and the original desktop grid above 900px.
 
 ## Storage
@@ -85,15 +100,16 @@ How the stats count: Productions = number of `shows` documents. Total viewings =
 - Declared capabilities: `{"db": {"rules": [{"path": "", "read": "view", "write": "interact"}]}, "assets": {}}`
 - The artifact is private to its owner. Sharing is controlled on claude.ai, not in this code.
 
-### In the standalone build
+### On the public site (Firebase)
 
-`local-runtime.js` supplies the same `claude.use("db")` and `claude.use("assets")` calls the page already makes:
+`firebase-runtime.js` supplies the same `claude.use("db")` and `claude.use("assets")` calls the page already makes:
 
-- Documents: localStorage keys `sis-local:v1:shows` and `sis-local:v1:upcoming`. Each holds a JSON object keyed by document ID.
-- Program photos: IndexedDB database `sis-local-covers`, store `covers`. The runtime swaps `/_blob/<id>` image addresses for local images.
-- Several open tabs stay in sync through the browser's `storage` event.
-- If the browser blocks storage, the page shows its "could not be loaded" error instead of zeros.
-- localStorage usually holds about 5 MB, which is ample for text. Photos go to IndexedDB, which allows much more.
+- Documents: Cloud Firestore collections `shows` and `upcoming`, same fields as above, updated live with `onSnapshot`.
+- Program photos copied from claude.ai: static files `standalone/covers/<id>.jpg`, served by GitHub Pages. The runtime swaps each `/_blob/<id>` address for `./covers/<id>.jpg`.
+- New program photos: Firestore collection `covers`, one document per photo (`{data: <JPEG data URL>, at: <ms>}`), with IDs starting `fs-`. The runtime shrinks a photo until it fits in one document (under about 700 KB). Firebase Storage would need the paid Blaze plan, so it is not used.
+- Owner check: `<html>` carries the class `ro` until the signed-in account matches `ownerUid`. `claude.use()` waits for the saved sign-in to load, so the page knows which mode to start in, and the page reloads when someone signs in or out.
+- Write errors from the rules come back as `invalid_argument`, so the page shows "You can view this list but not change it."
+- Free-plan limits to keep in mind: 50,000 document reads a day and 1 GiB stored. A visit reads one document per show, which is ample for a personal site.
 
 ### View settings (both versions)
 
@@ -102,22 +118,21 @@ The page also keeps a few view settings in localStorage: `showsUI` (sort, filter
 ## Dependencies
 
 - Fonts: Google Fonts (DM Serif Display and Work Sans), loaded from `fonts.googleapis.com` and `fonts.gstatic.com`. Offline, the page falls back to Georgia and the system sans-serif.
-- No other libraries, CDNs or network calls. The standalone build sends nothing anywhere.
-- Tests only: Python 3 and Playwright (`pip install playwright && playwright install chromium`).
+- Firebase JS SDK, served from this site (`standalone/vendor/firebase/`), talking to Google's Firebase servers (`firestore.googleapis.com`, `identitytoolkit.googleapis.com`, `securetoken.googleapis.com`, and `shows-ive-seen.firebaseapp.com` for the sign-in popup).
+- Tests only: Python 3 with Playwright, Node (for `npx firebase-tools`) and Java 11 or later (for the emulators).
 
 ## Testing
 
 ```
-python3 -m http.server 8777 --directory standalone &
-python3 tests/smoke_standalone.py
+tests/run_smoke.sh
 ```
 
-The smoke test uses synthetic entries only. It checks:
+It starts the Firestore and Auth emulators with the real `firestore.rules` (the owner set to a test account), serves `standalone/` on port 8777, and runs `tests/smoke_site.py`. It never touches the real database. It checks:
 
-- starting empty with real zeros
-- logging a show, then a rating, season, review and photo
-- totals, and that everything persists after a reload
-- adding a Want to see entry and moving it to the diary with "I saw it"
-- storage keys, isolation between browser profiles, the blocked-storage error, and the 2-column narrow layout with no sideways scrolling
+- a visitor sees real zeros, no edit controls, no Rate all or Upcoming tabs, and the Owner sign-in link
+- the owner can log a show, rate it, add a season, review and photo, and add a Want to see entry, and it all persists after a reload
+- a visitor sees the owner's changes live, including the photo, and gets read-only show details
+- the rules refuse writes from visitors and from other signed-in accounts, and refuse visitors reading the Want to see list
+- the 2-column narrow layout with no sideways scrolling
 
-Set `CHROME_PATH` to use an installed Chrome, or `SIS_URL` to test another address.
+Set `CHROME_PATH` to use an installed Chrome.
