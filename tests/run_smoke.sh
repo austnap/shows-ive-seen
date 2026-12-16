@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Runs tests/smoke_site.py against the local Firebase emulators (no real data is touched).
+# Needs: Node (for npx firebase-tools), Java 11+, Python 3 with Playwright.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+# same rules as production, with a test owner
+sed "s/OWNER_UID/test-owner/" firestore.rules > "$tmp/firestore.rules"
+cat > "$tmp/firebase.json" <<JSON
+{ "firestore": { "rules": "firestore.rules" },
+  "emulators": { "firestore": { "port": 8080 }, "auth": { "port": 9099 }, "ui": { "enabled": false }, "singleProjectMode": true } }
+JSON
+python3 -m http.server 8777 --directory standalone >/dev/null 2>&1 &
+srv=$!
+trap 'kill $srv 2>/dev/null; rm -rf "$tmp"' EXIT
+npx --yes firebase-tools emulators:exec --project shows-ive-seen --config "$tmp/firebase.json" --only firestore,auth \
+  "python3 $(pwd)/tests/smoke_site.py"
