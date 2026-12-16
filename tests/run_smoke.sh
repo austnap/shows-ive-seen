@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 # same rules as production, with a test owner
-sed "s/OWNER_UID/test-owner/" firestore.rules > "$tmp/firestore.rules"
+owner=$(printf %s owner@example.test | sha256sum | cut -d" " -f1)
+sed -E "s/== '[0-9a-f]{64}'/== '$owner'/" firestore.rules > "$tmp/firestore.rules"
 cat > "$tmp/firebase.json" <<JSON
 { "firestore": { "rules": "firestore.rules" },
   "emulators": { "firestore": { "port": 8080 }, "auth": { "port": 9099 }, "ui": { "enabled": false }, "singleProjectMode": true } }

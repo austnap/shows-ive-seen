@@ -20,7 +20,7 @@ No credentials, tokens or secrets are in this repo. `standalone/firebase-config.
 ```
 artifact/index.html             the claude.ai artifact page (HTML, CSS and JS in one file)
 standalone/index.html           the same page for the public site (Firebase scripts, read-only view, subtitle)
-standalone/firebase-config.js   Firebase web config and the owner's account id (ownerUid)
+standalone/firebase-config.js   Firebase web config and a hash of the owner's email (ownerEmailSha256)
 standalone/firebase-runtime.js  stands in for claude.ai's db and assets services using Firebase
 standalone/vendor/firebase/     Firebase JS SDK 13.5.1 compat builds, unchanged (Apache-2.0)
 standalone/covers/              program photos copied from the claude.ai artifact, named <upload id>.jpg
@@ -52,7 +52,7 @@ Project `shows-ive-seen` on the free Spark plan, created 2026-12-16:
 - Authentication: Google sign-in on. Authorized domains include `shows.austin-napierski.com` and `localhost`.
 - Cloud Firestore: default database in `nam5` (United States), standard edition.
 - Rules: `firestore.rules`. After a change, paste the file into Firebase console > Firestore > Rules and publish, or run `npx firebase-tools deploy --only firestore:rules`.
-- The owner: `ownerUid` in `standalone/firebase-config.js` and `OWNER_UID` in `firestore.rules` must both be the owner's Firebase user id (Firebase console > Authentication > Users > User UID). The page uses the first to show edit controls; the rules use the second to allow writes.
+- The owner: the Google account whose verified email, lowercased, has the SHA-256 hash in both `ownerEmailSha256` (`standalone/firebase-config.js`) and `firestore.rules`. The page uses the first to show edit controls; the rules use the second to allow writes. The hash keeps the address out of this public repo. To change owner, run `printf %s new@example.com | sha256sum` and update both.
 
 ## Editing
 
@@ -107,7 +107,7 @@ How the stats count: Productions = number of `shows` documents. Total viewings =
 - Documents: Cloud Firestore collections `shows` and `upcoming`, same fields as above, updated live with `onSnapshot`.
 - Program photos copied from claude.ai: static files `standalone/covers/<id>.jpg`, served by GitHub Pages. The runtime swaps each `/_blob/<id>` address for `./covers/<id>.jpg`.
 - New program photos: Firestore collection `covers`, one document per photo (`{data: <JPEG data URL>, at: <ms>}`), with IDs starting `fs-`. The runtime shrinks a photo until it fits in one document (under about 700 KB). Firebase Storage would need the paid Blaze plan, so it is not used.
-- Owner check: `<html>` carries the class `ro` until the signed-in account matches `ownerUid`. `claude.use()` waits for the saved sign-in to load, so the page knows which mode to start in, and the page reloads when someone signs in or out.
+- Owner check: `<html>` carries the class `ro` until the signed-in account's verified email matches `ownerEmailSha256`. `claude.use()` waits for the saved sign-in to load, so the page knows which mode to start in, and the page reloads when someone signs in or out.
 - Write errors from the rules come back as `invalid_argument`, so the page shows "You can view this list but not change it."
 - Free-plan limits to keep in mind: 50,000 document reads a day and 1 GiB stored. A visit reads one document per show, which is ample for a personal site.
 

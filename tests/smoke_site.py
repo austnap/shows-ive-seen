@@ -5,7 +5,7 @@ Firebase emulators only. Start it with tests/run_smoke.sh.
 Checks the visitor (read-only) view, the owner's editing, that the rules
 refuse writes from visitors and other accounts, and the narrow layout.
 """
-import asyncio, json, os, sys, tempfile, struct, zlib, urllib.request
+import asyncio, hashlib, re, json, os, sys, tempfile, struct, zlib, urllib.request
 from playwright.async_api import async_playwright
 
 URL = os.environ.get("SIS_URL", "http://localhost:8777/index.html?emulator")
@@ -21,7 +21,7 @@ def tiny_png(path, w=110, h=170):
 
 def make_user(uid, email):
     req = urllib.request.Request(f"{AUTH}/identitytoolkit.googleapis.com/v1/projects/{PROJECT}/accounts",
-        data=json.dumps({"localId": uid, "email": email, "password": "test-pass-123"}).encode(),
+        data=json.dumps({"localId": uid, "email": email, "password": "test-pass-123", "emailVerified": True}).encode(),
         headers={"Content-Type": "application/json", "Authorization": "Bearer owner"})
     urllib.request.urlopen(req).read()
 
@@ -38,7 +38,8 @@ async def page(b):
     await pg.route("**fonts.g**", lambda r: r.abort())
     # the test owner, matching the rules run_smoke.sh gives the emulator
     async def cfg(route):
-        body = (await (await route.fetch()).text()).replace("ownerUid: ''", "ownerUid: 'test-owner'")
+        body = re.sub(r"ownerEmailSha256: '[0-9a-f]+'", "ownerEmailSha256: '%s'" % hashlib.sha256(b"owner@example.test").hexdigest(),
+                      (await (await route.fetch()).text()))
         await route.fulfill(body=body, content_type="application/javascript")
     await pg.route("**/firebase-config.js", cfg)
     return pg

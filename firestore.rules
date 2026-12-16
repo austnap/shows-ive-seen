@@ -1,13 +1,16 @@
 rules_version = '2';
 
 // Shows I've Seen: anyone can read the diary, only the owner can change it.
-// OWNER_UID must match ownerUid in standalone/firebase-config.js.
+// The owner is the Google account whose verified email has this SHA-256 hash
+// (lowercase hex). It must match ownerEmailSha256 in standalone/firebase-config.js.
 // Publish changes in the Firebase console (Firestore > Rules) or with
 // `firebase deploy --only firestore:rules`.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isOwner() {
-      return request.auth != null && request.auth.uid == 'OWNER_UID';
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && hashing.sha256(request.auth.token.email.lower()).toHexString().lower() == '9af434de8ecf7a30fb81aa1b5d44c24e200ee57a3b4038f8fd23c3adeb1b208e';
     }
 
     // Diary entries and cover photos are public.

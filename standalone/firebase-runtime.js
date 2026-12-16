@@ -12,7 +12,7 @@
  *                                    uploads (ids start with "fs-")
  *   - sign-in                     -> Firebase Auth with Google
  *
- * Everyone can read the diary. Only the owner (SIS_FIREBASE.ownerUid) can
+ * Everyone can read the diary. Only the owner (SIS_FIREBASE.ownerEmailSha256) can
  * change it; firestore.rules enforces that on Firebase's side. Until the
  * owner is signed in, <html> carries the class "ro" and the page shows its
  * read-only view.
@@ -35,15 +35,25 @@
   var user = null, isOwner = false, firstAuth = true;
   var authReady = new Promise(function (resolve) {
     auth.onAuthStateChanged(function (u) {
-      var wasOwner = isOwner;
-      user = u; isOwner = !!(u && CFG.ownerUid && u.uid === CFG.ownerUid);
-      root.classList.toggle('ro', !isOwner);
-      drawAuth();
-      if (firstAuth) { firstAuth = false; resolve(); return; }
-      // the page sets up editing once at load, so start fresh when that changes
-      if (wasOwner !== isOwner) location.reload();
+      ownerCheck(u).then(function (own) {
+        var wasOwner = isOwner;
+        user = u; isOwner = own;
+        root.classList.toggle('ro', !isOwner);
+        drawAuth();
+        if (firstAuth) { firstAuth = false; resolve(); return; }
+        // the page sets up editing once at load, so start fresh when that changes
+        if (wasOwner !== isOwner) location.reload();
+      });
     });
   });
+  // the owner is the account whose verified email hashes to ownerEmailSha256
+  function ownerCheck(u) {
+    if (!u || !u.email || !u.emailVerified || !CFG.ownerEmailSha256 || !window.crypto || !crypto.subtle) return Promise.resolve(false);
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.email.toLowerCase())).then(function (buf) {
+      var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      return hex === String(CFG.ownerEmailSha256).toLowerCase();
+    }, function () { return false; });
+  }
 
   // ---------- documents ----------
   function mapErr(e) {
