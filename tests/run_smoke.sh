@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs tests/smoke_site.py against the local Firebase emulators (no real data is touched).
-# Needs: Node (for npx firebase-tools), Java 11+, Python 3 with Playwright.
+# Needs: Node (for npx firebase-tools), Java, Python 3 with Playwright.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
@@ -14,5 +14,6 @@ JSON
 python3 -m http.server 8777 --directory standalone >/dev/null 2>&1 &
 srv=$!
 trap 'kill $srv 2>/dev/null; rm -rf "$tmp"' EXIT
-npx --yes firebase-tools emulators:exec --project shows-ive-seen --config "$tmp/firebase.json" --only firestore,auth \
+# older Java: FIREBASE_TOOLS=firebase-tools@14 tests/run_smoke.sh
+npx --yes "${FIREBASE_TOOLS:-firebase-tools}" emulators:exec --project shows-ive-seen --config "$tmp/firebase.json" --only firestore,auth \
   "python3 $(pwd)/tests/smoke_site.py"

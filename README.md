@@ -1,15 +1,15 @@
 # Shows I've Seen
 
-A personal theater diary: log every show you see (one entry per show and cast), rate it, review it, add a season and year, attach a photo of the program, and see stats. It is a single HTML page with no build step.
+A personal theater diary: log every show you see (one entry per show and cast), rate it, review it, add a season and year, attach a photo of the program, and see stats. Plain HTML, CSS and JavaScript with no build step.
 
-This repo holds two versions of the same page:
+This repo holds the public site and the older claude.ai page it grew from:
 
 | Folder | What it is | Where its data lives |
 |---|---|---|
-| `artifact/` | The exact source of the private claude.ai artifact | The artifact's own database and upload store on claude.ai |
+| `artifact/` | The source of the private claude.ai artifact, in the older design | The artifact's own database and upload store on claude.ai |
 | `standalone/` | The public site at <https://shows.austin-napierski.com>, deployed by GitHub Pages | Firebase project `shows-ive-seen` (Cloud Firestore), plus the cover photos in `standalone/covers/` |
 
-On the public site anyone can read the diary. Only Austin, signed in with Google through the "Owner sign-in" link at the bottom of the page, can add or change shows. Visitors get a read-only view: no Log a show, Rate all or Upcoming tabs, and show details without edit controls. The Want to see list stays private to the owner.
+On the public site anyone can read the diary. Only Austin, signed in with Google through the "Owner sign-in" link at the bottom of the page, can add or change shows. Visitors get a read-only view: no Log a show or Upcoming, and show details without edit controls. The Want to see list stays private to the owner.
 
 No credentials, tokens or secrets are in this repo. `standalone/firebase-config.js` holds the Firebase web config, which only names the project; what anyone may read or write is set by `firestore.rules`, which Firebase enforces on its servers.
 
@@ -19,11 +19,15 @@ No credentials, tokens or secrets are in this repo. `standalone/firebase-config.
 
 ```
 artifact/index.html             the claude.ai artifact page (HTML, CSS and JS in one file)
-standalone/index.html           the same page for the public site (Firebase scripts, read-only view, subtitle)
+standalone/index.html           the public site's page shell
+standalone/style.css            all of its styles
+standalone/app.js               all of its logic
+standalone/posters/             small (s/) and large (l/) copies of the covers, plus each poster's color (colors.json)
 standalone/firebase-config.js   Firebase web config and a hash of the owner's email (ownerEmailSha256)
 standalone/firebase-runtime.js  stands in for claude.ai's db and assets services using Firebase
 standalone/vendor/firebase/     Firebase JS SDK 13.5.1 compat builds, unchanged (Apache-2.0)
 standalone/covers/              program photos copied from the claude.ai artifact, named <upload id>.jpg
+tools/make_posters.py           makes standalone/posters/ from standalone/covers/ (needs Pillow)
 firestore.rules                 who can read and write what (anyone reads shows, only the owner writes)
 firebase.json, .firebaserc      Firebase CLI settings, for the rules and the local emulators
 tests/run_smoke.sh              runs the smoke test against local Firebase emulators
@@ -56,11 +60,13 @@ Project `shows-ive-seen` on the free Spark plan, created 2026-12-16:
 
 ## Editing
 
-- Everything is in `index.html`: styles in `<style>`, markup in `<body>`, and all logic in the last `<script>` block (one block, wrapped in `{ }`).
+- The public site is `standalone/index.html`, `style.css` and `app.js`. A new file must also be added to the copy list in `.github/workflows/pages.yml`, or it won't be published.
+- Every show has one poster element that stays on the page. Each view (Stage, Wall, Stars, Years, Theaters, a show page) only works out where the posters go, and `put()` moves them there.
 - No framework, bundler or package install. Edit and reload.
 - Values from storage are escaped with `esc()` before they go into HTML. Keep that for anything new you render.
-- If you change the page, copy the change into both `artifact/index.html` and `standalone/index.html`. The intended differences are the Firebase `<script>` lines, the subtitle, and the read-only view (the `.ro` styles, `ro()`, `renderReadSheet()` and the `ro()` checks in the sheet, routing and Upcoming setup).
-- Narrow layouts: posters show 2 columns at 430px and below, 3 columns up to 600px, larger cards from 601 to 900px, and the original desktop grid above 900px.
+- `artifact/index.html` keeps the older design and is not mirrored from `standalone/`.
+- Owner-only controls carry the class `owner` or sit behind a `ro()` check.
+- Phones come first. The wall has 3 columns below 340px, 4 below 500px and up to 14 on wide screens. The page color comes from the poster on show.
 
 ## Storage
 
@@ -111,15 +117,15 @@ How the stats count: Productions = number of `shows` documents. Total viewings =
 - Write errors from the rules come back as `invalid_argument`, so the page shows "You can view this list but not change it."
 - Free-plan limits to keep in mind: 50,000 document reads a day and 1 GiB stored. A visit reads one document per show, which is ample for a personal site.
 
-### View settings (both versions)
+### View settings
 
-The page also keeps a few view settings in localStorage: `showsUI` (sort, filter, theater, grid or list), `rateIdx` and `dateIdx` (place in Rate all and Add dates). They hold no diary content.
+The public site keeps the wall's sort, filter and wall or list choice in localStorage under `showsLook`. The artifact uses `showsUI`, `rateIdx` and `dateIdx`. None of them hold diary content.
 
 ## Dependencies
 
-- Fonts: Google Fonts (DM Serif Display and Work Sans), loaded from `fonts.googleapis.com` and `fonts.gstatic.com`. Offline, the page falls back to Georgia and the system sans-serif.
+- Fonts: Google Fonts (League Gothic and Instrument Sans; the artifact uses DM Serif Display and Work Sans), loaded from `fonts.googleapis.com` and `fonts.gstatic.com`. Offline, the page falls back to system fonts.
 - Firebase JS SDK, served from this site (`standalone/vendor/firebase/`), talking to Google's Firebase servers (`firestore.googleapis.com`, `identitytoolkit.googleapis.com`, `securetoken.googleapis.com`, and `shows-ive-seen.firebaseapp.com` for the sign-in popup).
-- Tests only: Python 3 with Playwright, Node (for `npx firebase-tools`) and Java 11 or later (for the emulators).
+- Tests only: Python 3 with Playwright, Node (for `npx firebase-tools`) and Java (for the emulators; current firebase-tools wants Java 25, and `FIREBASE_TOOLS=firebase-tools@14` works with older ones).
 
 ## Testing
 
@@ -129,10 +135,10 @@ tests/run_smoke.sh
 
 It starts the Firestore and Auth emulators with the real `firestore.rules` (the owner set to a test account), serves `standalone/` on port 8777, and runs `tests/smoke_site.py`. It never touches the real database. It checks:
 
-- a visitor sees real zeros, no edit controls, no Rate all or Upcoming tabs, and the Owner sign-in link
+- a visitor sees real zeros, no edit controls, no Upcoming, and the Owner sign-in link
 - the owner can log a show, rate it, add a season, review and photo, and add a Want to see entry, and it all persists after a reload
 - a visitor sees the owner's changes live, including the photo, and gets read-only show details
 - the rules refuse writes from visitors and from other signed-in accounts, and refuse visitors reading the Want to see list
-- the 2-column narrow layout with no sideways scrolling
+- search, filters, swiping, and no sideways scrolling at small phone, phone, sideways phone and desktop sizes
 
-Set `CHROME_PATH` to use an installed Chrome.
+Set `CHROME_PATH` to use an installed Chrome and `SHOTS=<folder>` to keep screenshots.

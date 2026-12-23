@@ -169,17 +169,12 @@
     });
   }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
 
-  // ---------- sign-in link ----------
+  // ---------- sign-in link, in the page's <footer id="auth"> ----------
   var bar = null;
   function drawAuth() {
-    if (!document.body) { document.addEventListener('DOMContentLoaded', drawAuth, { once: true }); return; }
+    if (!document.getElementById('auth')) { document.addEventListener('DOMContentLoaded', drawAuth, { once: true }); return; }
     if (!bar) {
-      var st = document.createElement('style');
-      st.textContent = '.sis-auth{max-width:1100px;margin:28px auto 36px;padding:0 20px;text-align:center;font-size:13px;color:var(--soft,#999)}' +
-        '.sis-auth button{background:none;border:0;padding:4px 6px;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}';
-      document.head.appendChild(st);
-      bar = document.createElement('footer'); bar.className = 'sis-auth';
-      document.body.appendChild(bar);
+      bar = document.getElementById('auth');
       bar.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
         if (b.dataset.act === 'in') {
